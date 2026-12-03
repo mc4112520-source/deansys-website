@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/common/Navbar';
 import { Hero } from './components/home/Hero';
 import { About } from './components/home/About';
@@ -11,12 +11,57 @@ import { WhyChooseUs } from './components/home/WhyChooseUs';
 import { Contact } from './components/home/Contact';
 import { Footer } from './components/common/Footer';
 import { QuoteModal } from './components/modals/QuoteModal';
+import { AdminLayout } from './components/admin/AdminLayout';
 import { getWhatsAppLink } from './config/siteConfig';
+import { CatalogProvider, useCatalog } from './context/CatalogContext';
 import { MessageSquare } from 'lucide-react';
 
+const checkIsAdminRoute = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const cleanPath = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const hash = window.location.hash.toLowerCase();
+  return (
+    cleanPath === '/admin' ||
+    cleanPath.startsWith('/admin/') ||
+    cleanPath.endsWith('/admin') ||
+    hash === '#/admin' ||
+    hash.startsWith('#/admin/')
+  );
+};
+
 export const App: React.FC = () => {
+  return (
+    <CatalogProvider>
+      <AppContent />
+    </CatalogProvider>
+  );
+};
+
+const AppContent: React.FC = () => {
+  const { refreshCatalog } = useCatalog();
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(checkIsAdminRoute);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
   const [preselectedService, setPreselectedService] = useState('3D Modeling');
+
+  useEffect(() => {
+    const syncRoute = () => setIsAdminRoute(checkIsAdminRoute());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  const handleExitAdmin = () => {
+    window.history.pushState({}, '', '/');
+    setIsAdminRoute(false);
+    void refreshCatalog();
+  };
+
+  if (isAdminRoute) {
+    return <AdminLayout onExitToPublicSite={handleExitAdmin} />;
+  }
 
   // Triggered when clicking "Enquire for this service" or from cards
   const handleSelectServiceForEnquiry = (serviceTitle: string) => {

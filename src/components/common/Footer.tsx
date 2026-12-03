@@ -6,7 +6,7 @@ import {
   ArrowUp,
   ChevronRight
 } from 'lucide-react';
-import { servicesData } from '../../data/servicesData';
+import { useCatalog } from '../../context/CatalogContext';
 import { siteConfig } from '../../config/siteConfig';
 
 interface FooterProps {
@@ -14,6 +14,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onSelectService }) => {
+  const { services, isLoadingServices } = useCatalog();
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -125,28 +126,39 @@ export const Footer: React.FC<FooterProps> = ({ onSelectService }) => {
             </ul>
           </div>
 
-          {/* Col 3: All Six Services (3 cols) */}
+          {/* Col 3: Engineering Services (3 cols) */}
           <div className="lg:col-span-3 space-y-4">
             <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-orange-400">
               Engineering Services
             </h4>
-            <ul className="space-y-2 text-xs text-metallic-300">
-              {servicesData.map((svc) => (
-                <li key={svc.id}>
-                  <button
-                    onClick={() => {
-                      onSelectService(svc.title);
-                      const el = document.getElementById('contact');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-white hover:text-orange-300 transition-colors inline-flex items-center gap-1.5"
-                  >
-                    <span className="text-orange-500">&rsaquo;</span>
-                    <span className="line-clamp-1">{svc.title}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {isLoadingServices && services.length === 0 ? (
+              <p className="text-xs font-mono text-metallic-500">Loading services...</p>
+            ) : services.length === 0 ? (
+              <a
+                href="#contact"
+                className="text-xs text-metallic-400 hover:text-white transition-colors inline-block"
+              >
+                Contact us for custom engineering scopes &rarr;
+              </a>
+            ) : (
+              <ul className="space-y-2 text-xs text-metallic-300">
+                {services.map((svc) => (
+                  <li key={svc.id}>
+                    <button
+                      onClick={() => {
+                        onSelectService(svc.title);
+                        const el = document.getElementById('contact');
+                        if (el) el.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="text-left hover:text-white hover:text-orange-300 transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <span className="text-orange-500">&rsaquo;</span>
+                      <span className="line-clamp-1">{svc.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Col 4: Contact Details Placeholders (3 cols) */}

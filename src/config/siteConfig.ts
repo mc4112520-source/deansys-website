@@ -86,3 +86,11 @@ export const getProductWhatsAppLink = (productName: string, productId?: string):
   const message = `Hello DEANSYS, I am interested in the product: "${productName}"${refText}. Please share technical specifications, availability, and quotation details.`;
   return getWhatsAppLink(message);
 };
+
+/**
+ * Helper for quotation enquiry follow-up on WhatsApp with unique reference ID.
+ */
+export const getQuotationWhatsAppLink = (enquiryRef: string, serviceRequired: string): string => {
+  const message = `Hello DEANSYS, I have submitted an engineering quotation request (Ref: ${enquiryRef}) for "${serviceRequired}". Please review my project requirements.`;
+  return getWhatsAppLink(message);
+};

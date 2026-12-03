@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   MessageSquare, 
@@ -25,6 +25,10 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   onRequestQuote,
 }) => {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [product?.id]);
 
   if (!product) return null;
 
@@ -141,19 +145,21 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                 </p>
 
                 {/* CAD Models Available */}
-                <div className="mt-4 pt-4 border-t border-metallic-200">
-                  <span className="text-[11px] font-mono text-metallic-500 uppercase tracking-wider block mb-2 font-semibold flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-orange-500" />
-                    <span>Deliverable CAD Data Formats</span>
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {product.cadFormatsAvailable.map((fmt, i) => (
-                      <span key={i} className="px-2 py-0.5 bg-surface-light text-navy-900 border border-metallic-300 rounded text-xs font-mono">
-                        {fmt}
-                      </span>
-                    ))}
+                {product.cadFormatsAvailable.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-metallic-200">
+                    <span className="text-[11px] font-mono text-metallic-500 uppercase tracking-wider block mb-2 font-semibold flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-orange-500" />
+                      <span>Deliverable CAD Data Formats</span>
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {product.cadFormatsAvailable.map((fmt, i) => (
+                        <span key={i} className="px-2 py-0.5 bg-surface-light text-navy-900 border border-metallic-300 rounded text-xs font-mono">
+                          {fmt}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Primary Dual CTA Buttons */}
@@ -197,67 +203,75 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
           </div>
 
           {/* Technical Specifications Table */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-metallic-200">
-              <h4 className="text-sm font-bold font-display uppercase tracking-wider text-navy-900 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-orange-500" />
-                <span>Technical Specifications</span>
-              </h4>
-              <span className="text-[11px] font-mono text-metallic-500">
-                Standard Factory Tolerances (ISO 2768-mK)
-              </span>
-            </div>
+          {product.specifications.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-metallic-200">
+                <h4 className="text-sm font-bold font-display uppercase tracking-wider text-navy-900 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-orange-500" />
+                  <span>Technical Specifications</span>
+                </h4>
+                <span className="text-[11px] font-mono text-metallic-500">
+                  Standard Factory Tolerances (ISO 2768-mK)
+                </span>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {product.specifications.map((spec, i) => (
-                <div 
-                  key={i} 
-                  className="p-3 bg-white rounded border border-metallic-200/90 flex items-center justify-between text-xs"
-                >
-                  <span className="font-mono text-metallic-500 uppercase tracking-wide">{spec.label}</span>
-                  <span className="font-semibold text-navy-900 font-mono text-right ml-2">{spec.value}</span>
-                </div>
-              ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {product.specifications.map((spec, i) => (
+                  <div 
+                    key={i} 
+                    className="p-3 bg-white rounded border border-metallic-200/90 flex items-center justify-between text-xs"
+                  >
+                    <span className="font-mono text-metallic-500 uppercase tracking-wide">{spec.label}</span>
+                    <span className="font-semibold text-navy-900 font-mono text-right ml-2">{spec.value}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Key Features & Engineering Highlights */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-bold font-display uppercase tracking-wider text-navy-900">
-              Key Engineering Features
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {product.features.map((feat, i) => (
-                <div key={i} className="flex items-start gap-2.5 p-3 rounded bg-surface-light border border-metallic-200 text-xs text-metallic-800">
-                  <CheckCircle2 className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
-                  <span className="leading-snug">{feat}</span>
-                </div>
-              ))}
+          {product.features.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-sm font-bold font-display uppercase tracking-wider text-navy-900">
+                Key Engineering Features
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {product.features.map((feat, i) => (
+                  <div key={i} className="flex items-start gap-2.5 p-3 rounded bg-surface-light border border-metallic-200 text-xs text-metallic-800">
+                    <CheckCircle2 className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
+                    <span className="leading-snug">{feat}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Industrial Applications */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-bold font-display uppercase tracking-wider text-navy-900">
-              Target Industrial Applications
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {product.applications.map((app, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs font-medium text-navy-900 p-2.5 bg-navy-50/50 rounded border border-navy-100">
-                  <ChevronRight className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" />
-                  <span>{app}</span>
-                </div>
-              ))}
+          {product.applications.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-sm font-bold font-display uppercase tracking-wider text-navy-900">
+                Target Industrial Applications
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {product.applications.map((app, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs font-medium text-navy-900 p-2.5 bg-navy-50/50 rounded border border-navy-100">
+                    <ChevronRight className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" />
+                    <span>{app}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Sample Product Notice */}
-          <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs font-mono text-amber-900 flex items-start gap-3">
-            <span className="font-bold uppercase text-amber-950 flex-shrink-0">[Sample Content]</span>
-            <span>
-              This product entry is illustrative sample data stored in <code className="bg-amber-100 px-1 py-0.5 rounded text-amber-950">src/data/products.json</code>. You can easily replace, add, or customize actual inventory, photographs, and CAD specs by editing the JSON file directly.
-            </span>
-          </div>
+          {/* Sample Product Notice (shown only for placeholder items) */}
+          {product.isPlaceholder && (
+            <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs font-mono text-amber-900 flex items-start gap-3">
+              <span className="font-bold uppercase text-amber-950 flex-shrink-0">[Sample Content]</span>
+              <span>
+                This product entry is illustrative sample data and can be updated or replaced from the DEANSYS Admin Panel.
+              </span>
+            </div>
+          )}
 
         </div>
 

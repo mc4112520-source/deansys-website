@@ -6,7 +6,6 @@ import {
   Layers, 
   Cpu, 
   FileCheck2, 
-  Wrench, 
   Settings2,
   Info
 } from 'lucide-react';
@@ -102,51 +101,9 @@ export const About: React.FC = () => {
 
             <div className="bg-navy-900 text-white rounded-lg p-6 sm:p-8 border border-navy-800 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
-              
-              <div className="flex items-center justify-between pb-4 border-b border-navy-800 mb-6">
-                <div className="flex items-center gap-2">
-                  <Wrench className="w-5 h-5 text-orange-500" />
-                  <h3 className="font-display font-bold text-lg text-white">Engineering Disciplines</h3>
-                </div>
-                <span className="text-[11px] font-mono text-metallic-400 bg-navy-950 px-2.5 py-1 rounded border border-navy-800">
-                  DFM &bull; GD&amp;T &bull; CAD
-                </span>
-              </div>
-
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded bg-navy-800 border border-navy-700 flex items-center justify-center text-orange-400 text-xs font-mono font-bold mt-0.5">
-                    01
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-white text-sm">Design for Manufacturability (DFM)</h4>
-                    <p className="text-xs text-metallic-400 mt-0.5">Designing parts that optimize machining cycle times, reduce material scrap, and simplify tooling.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded bg-navy-800 border border-navy-700 flex items-center justify-center text-orange-400 text-xs font-mono font-bold mt-0.5">
-                    02
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-white text-sm">ASME Y14.5 / ISO-GPS Standard Drafting</h4>
-                    <p className="text-xs text-metallic-400 mt-0.5">Clear datum references, geometric tolerances, and surface finish callouts eliminating shop ambiguity.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded bg-navy-800 border border-navy-700 flex items-center justify-center text-orange-400 text-xs font-mono font-bold mt-0.5">
-                    03
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-white text-sm">Watertight 3D STEP Formats</h4>
-                    <p className="text-xs text-metallic-400 mt-0.5">Zero gap, validated solid geometries fully compatible with modern CAM software and 5-axis CNCs.</p>
-                  </div>
-                </div>
-              </div>
 
               {/* Supported Software Badges */}
-              <div className="mt-8 pt-5 border-t border-navy-800">
+              <div className="relative z-10">
                 <div className="text-[11px] font-mono text-metallic-400 uppercase tracking-wider mb-2.5">
                   Core Engineering Tools
                 </div>

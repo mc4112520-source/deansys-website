@@ -1,7 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { SectionHeader } from '../common/SectionHeader';
-import { ContactFormData } from '../../types';
-import { siteConfig, getWhatsAppLink } from '../../config/siteConfig';
+import { QuotationFormData, QuotationSubmissionResult } from '../../types/quotation';
+import { siteConfig, getWhatsAppLink, getQuotationWhatsAppLink } from '../../config/siteConfig';
+import {
+  submitQuotationEnquiry,
+  validateAttachmentFile,
+  ALLOWED_EXTENSIONS
+} from '../../services/quotationService';
+import { useCatalog } from '../../context/CatalogContext';
 import { SafeImage } from '../common/SafeImage';
 import {
   Mail,
@@ -12,7 +18,13 @@ import {
   MessageSquare,
   CheckCircle2,
   AlertCircle,
-  RotateCcw
+  RotateCcw,
+  Upload,
+  FileText,
+  Loader2,
+  Copy,
+  Check,
+  X
 } from 'lucide-react';
 
 interface ContactProps {
@@ -20,7 +32,8 @@ interface ContactProps {
 }
 
 export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => {
-  const [formData, setFormData] = useState<ContactFormData>({
+  const { services } = useCatalog();
+  const [formData, setFormData] = useState<QuotationFormData>({
     fullName: '',
     companyName: '',
     email: '',
@@ -29,9 +42,16 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
     projectDescription: ''
   });
 
-  const [errors, setErrors] = useState<Partial<Record<keyof ContactFormData, string>>>({});
-  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
-  const [submittedData, setSubmittedData] = useState<ContactFormData | null>(null);
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submissionResult, setSubmissionResult] = useState<QuotationSubmissionResult | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [copiedRef, setCopiedRef] = useState<boolean>(false);
+  const [honeypot, setHoneypot] = useState<string>('');
+
+  const formLoadedAt = useRef<number>(Date.now());
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Update selected service if parent changes it
   useEffect(() => {
@@ -40,19 +60,18 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
     }
   }, [preselectedService]);
 
-  const serviceOptions = [
-    '3D Modeling',
-    'Drawing Modification',
-    'STEP File Generation for CNC & VMC',
-    'Special Purpose Machine Design',
-    'Hydraulic Cylinder Maintenance Solutions',
-    'Standardization of Parts',
-    'Other Custom Engineering Requirement'
-  ];
+  const baseServiceOptions = Array.from(
+    new Set([...services.map(s => s.title), 'Other Custom Engineering Requirement'])
+  );
+
+  const serviceOptions =
+    formData.service && !baseServiceOptions.includes(formData.service)
+      ? [formData.service, ...baseServiceOptions]
+      : baseServiceOptions;
 
   // Validation logic
   const validate = (): boolean => {
-    const newErrors: Partial<Record<keyof ContactFormData, string>> = {};
+    const newErrors: Record<string, string> = {};
 
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Full Name is required.';
@@ -60,8 +79,8 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
       newErrors.fullName = 'Full Name must be at least 2 characters.';
     }
 
-    if (!formData.companyName.trim()) {
-      newErrors.companyName = 'Company / Organization name is required.';
+    if (formData.companyName && formData.companyName.trim().length > 200) {
+      newErrors.companyName = 'Company name cannot exceed 200 characters.';
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -71,7 +90,7 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
       newErrors.email = 'Please enter a valid email address.';
     }
 
-    const phoneRegex = /^[+0-9\s\-()]{7,18}$/;
+    const phoneRegex = /^[+0-9\s\-()]{7,25}$/;
     if (!formData.phone.trim()) {
       newErrors.phone = 'Phone number is required.';
     } else if (!phoneRegex.test(formData.phone.trim())) {
@@ -83,29 +102,86 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
     }
 
     if (!formData.projectDescription.trim()) {
-      newErrors.projectDescription = 'Please provide brief details of your engineering requirement.';
-    } else if (formData.projectDescription.trim().length < 15) {
-      newErrors.projectDescription = 'Please provide at least 15 characters of project description.';
+      newErrors.projectDescription = 'Please provide details of your engineering requirement.';
+    } else if (formData.projectDescription.trim().length < 10) {
+      newErrors.projectDescription = 'Please provide at least 10 characters describing your project.';
+    }
+
+    if (attachmentFile) {
+      const fileValidation = validateAttachmentFile(attachmentFile);
+      if (!fileValidation.valid) {
+        newErrors.attachment = fileValidation.error || 'Invalid file format or size.';
+      }
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    // Clear field-level error on edit
-    if (errors[name as keyof ContactFormData]) {
-      setErrors(prev => ({ ...prev, [name]: undefined }));
+    if (errors[name]) {
+      setErrors(prev => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const validation = validateAttachmentFile(file);
+      if (!validation.valid) {
+        setErrors(prev => ({ ...prev, attachment: validation.error || 'Invalid file' }));
+        setAttachmentFile(null);
+      } else {
+        setAttachmentFile(file);
+        setErrors(prev => {
+          const next = { ...prev };
+          delete next.attachment;
+          return next;
+        });
+      }
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setAttachmentFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setErrors(prev => {
+      const next = { ...prev };
+      delete next.attachment;
+      return next;
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validate()) {
-      setSubmittedData({ ...formData });
-      setIsSubmitted(true);
+    setSubmitError(null);
+
+    if (!validate()) return;
+
+    setIsSubmitting(true);
+
+    try {
+      const durationMs = Date.now() - formLoadedAt.current;
+      const result = await submitQuotationEnquiry(formData, attachmentFile, honeypot, durationMs);
+      if (result.success) {
+        setSubmissionResult(result);
+      } else {
+        setSubmitError(result.error || 'Failed to submit enquiry. Please try again.');
+      }
+    } catch (err: any) {
+      setSubmitError(err?.message || 'An unexpected error occurred. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -115,15 +191,39 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
       companyName: '',
       email: '',
       phone: '',
-      service: '3D Modeling',
+      service: preselectedService || '3D Modeling',
       projectDescription: ''
     });
+    setAttachmentFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setErrors({});
-    setIsSubmitted(false);
-    setSubmittedData(null);
+    setSubmissionResult(null);
+    setSubmitError(null);
+    setHoneypot('');
+    formLoadedAt.current = Date.now();
   };
 
-  // WhatsApp click-to-chat hooked to central config
+  const handleCopyRef = () => {
+    if (submissionResult?.enquiryRef) {
+      navigator.clipboard.writeText(submissionResult.enquiryRef);
+      setCopiedRef(true);
+      setTimeout(() => setCopiedRef(false), 2500);
+    }
+  };
+
+  const handleWhatsAppQuotationFollowUp = () => {
+    if (submissionResult?.enquiryRef) {
+      const waLink = getQuotationWhatsAppLink(
+        submissionResult.enquiryRef,
+        formData.service
+      );
+      window.open(waLink, '_blank');
+    }
+  };
+
+  // General WhatsApp click-to-chat hooked to central config
   const handleWhatsAppClick = () => {
     const text = formData.service
       ? `Hello ${siteConfig.company.name}, I am interested in your engineering services (${formData.service}). Please share more details.`
@@ -161,48 +261,134 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
               </span>
             </div>
 
-            {/* Success Notification Banner (Honest frontend validation state) */}
-            {isSubmitted && submittedData ? (
-              <div className="p-6 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 space-y-4 animate-fadeIn">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-600 flex-shrink-0 mt-0.5" />
+            {/* Error Notification Banner */}
+            {submitError && (
+              <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-900 flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                <div className="flex-1 space-y-2.5">
                   <div>
-                    <h4 className="font-bold font-display text-base text-emerald-950">
-                      Enquiry Validated Successfully!
+                    <h4 className="font-bold text-sm text-red-950">Submission Error</h4>
+                    <p className="text-xs text-red-700 mt-0.5">{submitError}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleWhatsAppClick}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs font-bold uppercase rounded shadow-sm transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Contact via WhatsApp ({siteConfig.whatsapp.displayNumber})</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Success State */}
+            {submissionResult ? (
+              <div className="p-6 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 space-y-5 animate-fadeIn">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                    <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold font-display text-lg text-emerald-950">
+                      Quotation Enquiry Submitted Successfully!
                     </h4>
                     <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
-                      All required technical fields have passed frontend validation. (Note: This is a frontend simulation. In production, this data connects directly to your backend API or CRM).
+                      Your technical requirements have been received and securely registered in our database.
                     </p>
                   </div>
                 </div>
 
-                <div className="bg-white p-4 rounded border border-emerald-200 text-xs font-mono text-navy-900 space-y-1.5">
-                  <div><strong>Client:</strong> {submittedData.fullName} ({submittedData.companyName})</div>
-                  <div><strong>Email:</strong> {submittedData.email} | <strong>Phone:</strong> {submittedData.phone}</div>
-                  <div><strong>Selected Service:</strong> {submittedData.service}</div>
-                  <div className="truncate"><strong>Description:</strong> {submittedData.projectDescription}</div>
+                {/* Unique Reference Card */}
+                <div className="bg-white p-4 rounded-lg border border-emerald-200 shadow-sm space-y-3">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase text-metallic-500 font-bold block">
+                      Enquiry Reference ID
+                    </span>
+                    <div className="flex items-center justify-between mt-1 bg-emerald-50/60 p-2.5 rounded border border-emerald-200">
+                      <span className="font-mono text-base font-bold text-navy-950 tracking-wider">
+                        {submissionResult.enquiryRef}
+                      </span>
+                      <button
+                        onClick={handleCopyRef}
+                        className="inline-flex items-center gap-1 text-xs font-mono text-metallic-600 hover:text-emerald-700 transition-colors px-2 py-1 bg-white rounded border border-metallic-200"
+                        title="Copy Reference ID"
+                      >
+                        {copiedRef ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <span className="text-emerald-600 font-bold">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-navy-900 pt-2 border-t border-metallic-100">
+                    <div>
+                      <span className="text-metallic-500 block text-[10px] uppercase">Client:</span>
+                      <span className="font-semibold">{formData.fullName} {formData.companyName ? `(${formData.companyName})` : ''}</span>
+                    </div>
+                    <div>
+                      <span className="text-metallic-500 block text-[10px] uppercase">Service:</span>
+                      <span className="font-semibold">{formData.service}</span>
+                    </div>
+                    <div>
+                      <span className="text-metallic-500 block text-[10px] uppercase">Contact:</span>
+                      <span>{formData.email}</span>
+                    </div>
+                    <div>
+                      <span className="text-metallic-500 block text-[10px] uppercase">Phone:</span>
+                      <span>{formData.phone}</span>
+                    </div>
+                    {attachmentFile && (
+                      <div className="sm:col-span-2">
+                        <span className="text-metallic-500 block text-[10px] uppercase">Attached Drawing:</span>
+                        <span className="font-medium text-emerald-800">{attachmentFile.name} ({(attachmentFile.size / 1024).toFixed(0)} KB)</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2">
+                {/* Actions */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
                   <button
                     onClick={handleReset}
-                    className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 hover:text-emerald-950 underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-metallic-700 hover:text-navy-950 underline"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Submit Another Enquiry</span>
                   </button>
 
                   <button
-                    onClick={handleWhatsAppClick}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs font-bold rounded transition-colors"
+                    onClick={handleWhatsAppQuotationFollowUp}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs font-bold uppercase rounded shadow transition-colors"
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Chat on WhatsApp</span>
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Follow Up on WhatsApp</span>
                   </button>
                 </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                {/* Anti-spam invisible honeypot */}
+                <div style={{ display: 'none', position: 'absolute', left: '-9999px' }} aria-hidden="true">
+                  <label htmlFor="contact-fax-honeypot">Anti-spam honeypot</label>
+                  <input
+                    type="text"
+                    id="contact-fax-honeypot"
+                    name="fax_reference"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
 
                 {/* Full Name & Company Name */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -216,8 +402,9 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                       name="fullName"
                       value={formData.fullName}
                       onChange={handleChange}
+                      disabled={isSubmitting}
                       placeholder="e.g., Manish Chauhan"
-                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all ${errors.fullName
+                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all disabled:bg-metallic-50 disabled:cursor-not-allowed ${errors.fullName
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-metallic-300 focus:border-navy-800 focus:ring-navy-100'
                         }`}
@@ -232,7 +419,7 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
 
                   <div>
                     <label htmlFor="companyName" className="block text-xs font-mono uppercase font-semibold text-navy-900 mb-1.5">
-                      Company Name <span className="text-orange-500">*</span>
+                      Company Name <span className="text-metallic-400 font-normal lowercase">(optional)</span>
                     </label>
                     <input
                       type="text"
@@ -240,8 +427,9 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                       name="companyName"
                       value={formData.companyName}
                       onChange={handleChange}
+                      disabled={isSubmitting}
                       placeholder="e.g., Apex Machine Works Pvt Ltd"
-                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all ${errors.companyName
+                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all disabled:bg-metallic-50 disabled:cursor-not-allowed ${errors.companyName
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-metallic-300 focus:border-navy-800 focus:ring-navy-100'
                         }`}
@@ -267,8 +455,9 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                       name="email"
                       value={formData.email}
                       onChange={handleChange}
+                      disabled={isSubmitting}
                       placeholder="engineer@company.com"
-                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all ${errors.email
+                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all disabled:bg-metallic-50 disabled:cursor-not-allowed ${errors.email
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-metallic-300 focus:border-navy-800 focus:ring-navy-100'
                         }`}
@@ -291,8 +480,9 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                       name="phone"
                       value={formData.phone}
                       onChange={handleChange}
-                      placeholder="+91 98765 43210"
-                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all ${errors.phone
+                      disabled={isSubmitting}
+                      placeholder="+91 99539 68159"
+                      className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all disabled:bg-metallic-50 disabled:cursor-not-allowed ${errors.phone
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-metallic-300 focus:border-navy-800 focus:ring-navy-100'
                         }`}
@@ -316,7 +506,8 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                     name="service"
                     value={formData.service}
                     onChange={handleChange}
-                    className="w-full px-3.5 py-2.5 rounded bg-white border border-metallic-300 text-sm text-navy-900 focus:outline-none focus:border-navy-800 focus:ring-2 focus:ring-navy-100 transition-all"
+                    disabled={isSubmitting}
+                    className="w-full px-3.5 py-2.5 rounded bg-white border border-metallic-300 text-sm text-navy-900 focus:outline-none focus:border-navy-800 focus:ring-2 focus:ring-navy-100 transition-all disabled:bg-metallic-50 disabled:cursor-not-allowed"
                   >
                     {serviceOptions.map((opt, i) => (
                       <option key={i} value={opt}>
@@ -337,8 +528,9 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                     rows={4}
                     value={formData.projectDescription}
                     onChange={handleChange}
+                    disabled={isSubmitting}
                     placeholder="Describe your component, machinery scope, tolerances, required CAD software, or existing drawings..."
-                    className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all ${errors.projectDescription
+                    className={`w-full px-3.5 py-2.5 rounded bg-white border text-sm text-navy-900 placeholder-metallic-400 focus:outline-none focus:ring-2 transition-all disabled:bg-metallic-50 disabled:cursor-not-allowed ${errors.projectDescription
                       ? 'border-red-500 focus:ring-red-200'
                       : 'border-metallic-300 focus:border-navy-800 focus:ring-navy-100'
                       }`}
@@ -349,19 +541,86 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
                       <span>{errors.projectDescription}</span>
                     </p>
                   )}
-                  <p className="mt-1 text-[11px] text-metallic-500 font-mono">
-                    You can share 3D CAD (STEP/IGES) or PDF drawings securely after our preliminary review.
-                  </p>
+                </div>
+
+                {/* Optional CAD / Drawing Attachment Input */}
+                <div>
+                  <label className="block text-xs font-mono uppercase font-semibold text-navy-900 mb-1.5">
+                    Attach 2D Drawing / 3D CAD File <span className="text-metallic-400 font-normal lowercase">(optional, max 25 MB)</span>
+                  </label>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    disabled={isSubmitting}
+                    accept={ALLOWED_EXTENSIONS.join(',')}
+                    className="hidden"
+                    id="contact-attachment-file"
+                  />
+
+                  {!attachmentFile ? (
+                    <label
+                      htmlFor="contact-attachment-file"
+                      className="flex flex-col items-center justify-center border-2 border-dashed border-metallic-300 hover:border-orange-500 rounded-lg p-4 text-center cursor-pointer transition-colors bg-white hover:bg-orange-50/20"
+                    >
+                      <Upload className="w-5 h-5 text-metallic-500 mb-1.5" />
+                      <span className="text-xs font-semibold text-navy-900">
+                        Upload CAD model or production drawing
+                      </span>
+                      <span className="text-[11px] text-metallic-500 mt-0.5">
+                        Approved: STEP, STP, IGES, SLDPRT, DWG, DXF, PDF, ZIP, PNG, JPG (max 25 MB)
+                      </span>
+                    </label>
+                  ) : (
+                    <div className="flex items-center justify-between p-3 bg-white border border-metallic-300 rounded-lg shadow-sm">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <FileText className="w-5 h-5 text-orange-500 flex-shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-navy-900 truncate">
+                            {attachmentFile.name}
+                          </p>
+                          <p className="text-[10px] text-metallic-500">
+                            {(attachmentFile.size / 1024).toFixed(1)} KB &bull; Ready for upload
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveFile}
+                        disabled={isSubmitting}
+                        className="p-1 rounded text-metallic-400 hover:text-red-600 transition-colors"
+                        title="Remove file"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                  {errors.attachment && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>{errors.attachment}</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Submit Action */}
                 <div className="pt-2 flex flex-col sm:flex-row items-center gap-4">
                   <button
                     type="submit"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-orange-500 hover:bg-orange-400 text-navy-950 font-bold font-mono text-sm uppercase tracking-wider rounded shadow-md hover:shadow-orange-500/20 active:scale-95 transition-all duration-200"
+                    disabled={isSubmitting}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-orange-500 hover:bg-orange-400 disabled:bg-orange-300 text-navy-950 font-bold font-mono text-sm uppercase tracking-wider rounded shadow-md hover:shadow-orange-500/20 active:scale-95 transition-all duration-200 disabled:cursor-not-allowed"
                   >
-                    <Send className="w-4 h-4" />
-                    <span>Submit Enquiry</span>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Submitting Scope...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4" />
+                        <span>Submit Enquiry</span>
+                      </>
+                    )}
                   </button>
 
                   <span className="text-xs text-metallic-500 font-mono">
@@ -503,4 +762,3 @@ export const Contact: React.FC<ContactProps> = ({ preselectedService = '' }) => 
     </section>
   );
 };
-
