@@ -24,9 +24,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectService }) => {
     { label: 'About Us', href: '#about' },
     { label: 'Services', href: '#services' },
     { label: 'Manufactured Products', href: '#products' },
-    { label: 'Technical Expertise', href: '#expertise' },
     { label: 'Project Portfolio', href: '#projects' },
-    { label: 'Working Process', href: '#process' },
     { label: 'Why Choose Us', href: '#why-us' },
     { label: 'Contact & Quote', href: '#contact' },
   ];

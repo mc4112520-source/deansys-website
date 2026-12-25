@@ -25,25 +25,6 @@ export interface ProjectItem {
   isPlaceholder: boolean;
 }
 
-export interface ExpertiseItem {
-  id: string;
-  title: string;
-  category: string;
-  description: string;
-  technicalCapabilities: string[];
-  complianceStandards: string[];
-  icon: string;
-}
-
-export interface ProcessStep {
-  stepNumber: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  activities: string[];
-  deliverables: string[];
-}
-
 export interface ContactFormData {
   fullName: string;
   companyName: string;

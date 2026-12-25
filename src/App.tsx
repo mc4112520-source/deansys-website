@@ -4,9 +4,7 @@ import { Hero } from './components/home/Hero';
 import { About } from './components/home/About';
 import { Services } from './components/home/Services';
 import { ProductShowcase } from './components/products/ProductShowcase';
-import { Expertise } from './components/home/Expertise';
 import { Projects } from './components/home/Projects';
-import { Process } from './components/home/Process';
 import { WhyChooseUs } from './components/home/WhyChooseUs';
 import { Contact } from './components/home/Contact';
 import { Footer } from './components/common/Footer';
@@ -102,14 +100,8 @@ const AppContent: React.FC = () => {
         {/* Section: Product Showcase (Phase 2 Enhancement) */}
         <ProductShowcase onRequestQuote={(name) => handleOpenQuoteModal(name)} />
 
-        {/* Section 7: Our Expertise */}
-        <Expertise />
-
         {/* Section 8: Projects / Portfolio */}
         <Projects />
-
-        {/* Section 9: Our Working Process */}
-        <Process />
 
         {/* Section 10: Why Choose Us */}
         <WhyChooseUs />

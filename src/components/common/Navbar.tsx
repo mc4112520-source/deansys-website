@@ -20,7 +20,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuoteModal }) => {
       }
 
       // Track active section for highlight
-      const sections = ['home', 'about', 'services', 'products', 'expertise', 'projects', 'process', 'why-us', 'contact'];
+      const sections = ['home', 'about', 'services', 'products', 'projects', 'why-us', 'contact'];
       const scrollPosition = window.scrollY + 120;
 
       for (const sectionId of sections) {
@@ -45,9 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenQuoteModal }) => {
     { label: 'About Us', href: '#about', id: 'about' },
     { label: 'Services', href: '#services', id: 'services' },
     { label: 'Products', href: '#products', id: 'products' },
-    { label: 'Expertise', href: '#expertise', id: 'expertise' },
     { label: 'Projects', href: '#projects', id: 'projects' },
-    { label: 'Process', href: '#process', id: 'process' },
     { label: 'Contact Us', href: '#contact', id: 'contact' },
   ];
 
