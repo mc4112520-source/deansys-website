@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isSupabaseConfigured, supabaseConfigErrorMessage } from '../lib/supabase';
 import { Product, ProductSpec, ServiceItem } from '../types';
 import { DbProductRow, DbServiceRow, mapDbRowToProduct, mapDbRowToService } from './catalogService';
 import { getVerifiedAdminSession } from './adminAuthService';
@@ -36,7 +36,10 @@ const slugify = (text: string): string => {
  */
 const requireVerifiedAdmin = async (): Promise<{ authorized: boolean; error?: string }> => {
   if (!isSupabaseConfigured) {
-    return { authorized: false, error: 'Supabase is not configured.' };
+    return {
+      authorized: false,
+      error: supabaseConfigErrorMessage || 'Supabase is not configured.'
+    };
   }
 
   const { authorized, adminUser, error } = await getVerifiedAdminSession();

@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isSupabaseConfigured, supabaseConfigErrorMessage } from '../lib/supabase';
 import { AdminUser } from '../types/admin';
 
 export interface AdminAuthResult {
@@ -16,7 +16,7 @@ export const verifyAuthorizedAdmin = async (userId: string): Promise<AdminAuthRe
     return {
       authorized: false,
       adminUser: null,
-      error: 'Supabase is not configured. Please check .env variables.'
+      error: supabaseConfigErrorMessage || 'Supabase connection is not configured.'
     };
   }
 
@@ -60,7 +60,7 @@ export const getVerifiedAdminSession = async (): Promise<AdminAuthResult> => {
     return {
       authorized: false,
       adminUser: null,
-      error: 'Supabase connection is not configured.'
+      error: supabaseConfigErrorMessage || 'Supabase connection is not configured.'
     };
   }
 
@@ -102,7 +102,9 @@ export const signInAdmin = async (email: string, password: string): Promise<Admi
     return {
       authorized: false,
       adminUser: null,
-      error: 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
+      error:
+        supabaseConfigErrorMessage ||
+        'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
     };
   }
 

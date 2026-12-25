@@ -1,4 +1,4 @@
-import { publicSupabase, isSupabaseConfigured } from '../lib/supabase';
+import { publicSupabase, isSupabaseConfigured, supabaseConfigErrorMessage } from '../lib/supabase';
 import { Product, ProductSpec, ServiceItem } from '../types';
 
 export interface DbProductRow {
@@ -76,7 +76,9 @@ export const fetchPublicProducts = async (): Promise<{
   if (!isSupabaseConfigured) {
     return {
       products: [],
-      error: 'Live product catalog is unavailable because Supabase environment variables are not configured.'
+      error:
+        supabaseConfigErrorMessage ||
+        'Live product catalog is unavailable because Supabase environment variables are not configured.'
     };
   }
 
@@ -123,7 +125,9 @@ export const fetchPublicServices = async (): Promise<{
   if (!isSupabaseConfigured) {
     return {
       services: [],
-      error: 'Live engineering services are unavailable because Supabase environment variables are not configured.'
+      error:
+        supabaseConfigErrorMessage ||
+        'Live engineering services are unavailable because Supabase environment variables are not configured.'
     };
   }
 

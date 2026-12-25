@@ -1,4 +1,4 @@
-import { publicSupabase, isSupabaseConfigured } from '../lib/supabase';
+import { publicSupabase, isSupabaseConfigured, supabaseConfigErrorMessage } from '../lib/supabase';
 import { QuotationFormData, QuotationSubmissionResult, FileValidationResult } from '../types/quotation';
 
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -278,7 +278,7 @@ export const submitQuotationEnquiry = async (
   // 5. Backend connection validation
   if (!isSupabaseConfigured) {
     console.error(
-      '[DEANSYS Backend] Submission blocked: Supabase environment variables are missing or using placeholder values.'
+      `[DEANSYS Backend] Submission blocked: ${supabaseConfigErrorMessage || 'Supabase environment variables are missing or invalid.'}`
     );
     return {
       success: false,
